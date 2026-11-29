@@ -1,0 +1,6 @@
+<Project>
+    <PropertyGroup>
+        <!-- 在 SDK 初始化中间产物和 NuGet 路径之前设置，统一存放到 bin/obj。 -->
+        <BaseIntermediateOutputPath>$(MSBuildThisFileDirectory)bin/obj/</BaseIntermediateOutputPath>
+    </PropertyGroup>
+</Project>

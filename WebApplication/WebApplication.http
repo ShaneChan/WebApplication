@@ -1,0 +1,44 @@
+@WebApplication_HostAddress = http://localhost:5185
+# 创建待办后，把响应中的 id 填在这里再测试查询、更新或删除。
+@TodoId = 1
+
+GET {{WebApplication_HostAddress}}/openapi/v1.json
+Accept: application/json
+
+###
+
+GET {{WebApplication_HostAddress}}/weatherforecast/
+Accept: application/json
+
+### 查询待办列表
+
+GET {{WebApplication_HostAddress}}/todos
+Accept: application/json
+
+### 新建待办
+
+POST {{WebApplication_HostAddress}}/todos
+Content-Type: application/json
+
+{
+  "title": "学习 EF Core"
+}
+
+### 查询指定待办
+
+GET {{WebApplication_HostAddress}}/todos/{{TodoId}}
+Accept: application/json
+
+### 更新标题和完成状态
+
+PUT {{WebApplication_HostAddress}}/todos/{{TodoId}}
+Content-Type: application/json
+
+{
+  "title": "完成 EF Core 练习",
+  "isCompleted": true
+}
+
+### 删除待办
+
+DELETE {{WebApplication_HostAddress}}/todos/{{TodoId}}

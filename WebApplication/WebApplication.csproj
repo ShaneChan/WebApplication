@@ -22,4 +22,8 @@
         <PackageReference Include="Scalar.AspNetCore" Version="3.0.2" />
     </ItemGroup>
 
+    <ItemGroup>
+        <Content Update="appsettings.Development.local.json" CopyToOutputDirectory="Never" CopyToPublishDirectory="Never" />
+    </ItemGroup>
+
 </Project>

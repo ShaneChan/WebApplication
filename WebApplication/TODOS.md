@@ -5,11 +5,17 @@
 ## 本地启动
 
 1. 在本机 PostgreSQL 中准备一个专用于这个项目的空数据库，例如 `web_todos`。可在 Rider 的 Database 工具窗口创建。用于执行迁移的角色需要有创建表的权限；不要将迁移执行在不确定用途的数据库上。
-2. 在仓库根目录配置开发环境连接字符串，替换下面的占位符。该命令将配置保存到本机 .NET User Secrets，而不是项目文件；User Secrets 用于本地开发，不是加密的生产密钥存储。
+2. 在 `WebApplication/appsettings.Development.local.json` 中配置开发环境连接字符串，替换以下示例中的用户名、密码和数据库名。这个明文配置文件由 Git 忽略，不会随构建或发布产物分发，也只在 `Development` 环境读取。
 
-   ```bash
-   dotnet user-secrets set 'ConnectionStrings:TodoDatabase' 'Host=127.0.0.1;Port=5432;Database=web_todos;Username=你的用户名;Password=你的密码' --project WebApplication
+   ```json
+   {
+     "ConnectionStrings": {
+       "TodoDatabase": "Host=127.0.0.1;Port=5432;Database=web_todos;Username=你的用户名;Password=你的密码"
+     }
+   }
    ```
+
+   也可使用 .NET User Secrets。配置优先级从低到高为：开发环境配置、本地文件、User Secrets、环境变量、命令行。
 
 3. 还原仓库指定版本的 EF 工具，再执行迁移。第二条命令将实际修改连接字符串所指的数据库。
 

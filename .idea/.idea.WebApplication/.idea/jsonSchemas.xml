@@ -17,6 +17,9 @@
                   <Item>
                     <option name="path" value="WebApplication/appsettings.Development.json" />
                   </Item>
+                  <Item>
+                    <option name="path" value="WebApplication/appsettings.Development.local.json" />
+                  </Item>
                 </list>
               </option>
             </SchemaInfo>

@@ -12,5 +12,8 @@ riderModule.iml
 /frontend/.env.local
 /frontend/.env.*.local
 
+# Local development configuration (may contain credentials)
+/WebApplication/appsettings.Development.local.json
+
 # Serilog runtime logs
 logs/

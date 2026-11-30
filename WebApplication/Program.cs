@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration.Json;
 using Scalar.AspNetCore;
 using Serilog;
 using WebApplication.Data;
@@ -11,6 +12,22 @@ Log.Logger = new LoggerConfiguration()
 try
 {
     var builder = Microsoft.AspNetCore.Builder.WebApplication.CreateBuilder(args);
+
+    if (builder.Environment.IsDevelopment())
+    {
+        // 本地文件覆盖通用开发配置，但仍可由 User Secrets、环境变量和命令行覆盖。
+        var sources = builder.Configuration.Sources;
+        var developmentSettings = $"appsettings.{builder.Environment.EnvironmentName}.json";
+        var index = sources.ToList().FindIndex(source =>
+            source is JsonConfigurationSource json && json.Path == developmentSettings);
+        sources.Insert(index + 1, new JsonConfigurationSource
+        {
+            FileProvider = builder.Environment.ContentRootFileProvider,
+            Path = "appsettings.Development.local.json",
+            Optional = true,
+            ReloadOnChange = true
+        });
+    }
 
     // 相对日志路径以内容根目录为基准，不随启动命令所在目录变化。
     const string logPathKey = "Serilog:WriteTo:File:Args:path";

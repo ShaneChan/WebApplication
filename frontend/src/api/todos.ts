@@ -24,7 +24,8 @@ async function request(path: string, init?: RequestInit): Promise<Response> {
 }
 
 async function readJson(response: Response): Promise<unknown> {
-  if (!response.headers.get('content-type')?.includes('application/json')) {
+  const contentType = response.headers.get('content-type') ?? ''
+  if (!contentType.toLowerCase().includes('application/json')) {
     throw new Error('待办接口未返回 JSON，请检查 API 代理配置。')
   }
   return response.json()
@@ -51,6 +52,16 @@ export async function createTodo(title: string): Promise<Todo> {
     body: JSON.stringify({ title }),
   }))
   if (!isTodo(data)) throw new Error('新建待办的响应格式不正确，请先刷新列表。')
+  return data
+}
+
+export async function updateTodo(id: number, title: string, isCompleted: boolean): Promise<Todo> {
+  const data = await readJson(await request(`${basePath}/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ title, isCompleted }),
+  }))
+  if (!isTodo(data)) throw new Error('更新待办的响应格式不正确，请先刷新列表。')
   return data
 }
 

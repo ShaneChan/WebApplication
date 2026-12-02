@@ -10,7 +10,13 @@ if (isTodos) document.title = '待办事项 · Vue + .NET'
   <div class="page-shell">
     <header class="site-header">
       <a class="brand" href="/" aria-label="天气预报首页">
-        <img src="/weather.svg" alt="" width="36" height="36" />
+        <svg viewBox="0 0 48 48" width="36" height="36" aria-hidden="true">
+          <rect width="48" height="48" rx="14" fill="var(--accent)" />
+          <g fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round">
+            <circle cx="24" cy="24" r="7" />
+            <path d="M24 9v3m0 24v3M9 24h3m24 0h3M13.4 13.4l2.1 2.1m17 17 2.1 2.1m0-21.2-2.1 2.1m-17 17-2.1 2.1" />
+          </g>
+        </svg>
         <span>天气手记</span>
       </a>
       <nav class="site-nav" aria-label="主导航">

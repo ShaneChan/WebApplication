@@ -12,6 +12,27 @@ const dateFormatter = new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'nu
 const weekdayFormatter = new Intl.DateTimeFormat('zh-CN', { weekday: 'long' })
 const timeFormatter = new Intl.DateTimeFormat('zh-CN', { timeStyle: 'medium', hour12: false })
 
+const summaryLabels: Record<string, { zh: string; tone: 'tone-cold' | 'tone-mild' | 'tone-warm' }> = {
+  Freezing: { zh: '严寒', tone: 'tone-cold' },
+  Bracing: { zh: '凛冽', tone: 'tone-cold' },
+  Chilly: { zh: '微冷', tone: 'tone-cold' },
+  Cool: { zh: '凉爽', tone: 'tone-cold' },
+  Mild: { zh: '温和', tone: 'tone-mild' },
+  Warm: { zh: '温暖', tone: 'tone-mild' },
+  Balmy: { zh: '和煦', tone: 'tone-mild' },
+  Hot: { zh: '炎热', tone: 'tone-warm' },
+  Sweltering: { zh: '酷热', tone: 'tone-warm' },
+  Scorching: { zh: '炙热', tone: 'tone-warm' },
+}
+
+function summaryMeta(summary: string | null) {
+  if (!summary) return { zh: '暂无描述', en: '', tone: '' }
+  const matched = summaryLabels[summary]
+  return matched
+    ? { zh: matched.zh, en: summary, tone: matched.tone }
+    : { zh: summary, en: '', tone: '' }
+}
+
 // DateOnly 没有时区，按本地日期构造，避免解析成 UTC 后产生日期偏移。
 function toLocalDate(value: string) {
   const [year = 0, month = 1, day = 1] = value.split('-').map(Number)
@@ -51,9 +72,9 @@ onBeforeUnmount(() => controller?.abort())
 <template>
   <main>
     <section class="intro" aria-labelledby="page-title">
-      <p class="eyebrow">一个前后端联调的小起点</p>
+      <p class="eyebrow">前后端联调示例</p>
       <h1 id="page-title">接下来五天，<br class="mobile-break" />天气如何？</h1>
-      <p class="intro-copy">由 Vue 展示，由 ASP.NET Core 提供数据。<br />点击刷新，就能完成一次新的前后端对话。</p>
+      <p class="intro-copy">由 Vue 展示，由 ASP.NET Core 提供数据。点击刷新即可重新获取。</p>
     </section>
 
     <section class="forecast-panel" aria-labelledby="forecast-title" :aria-busy="loading">
@@ -67,7 +88,7 @@ onBeforeUnmount(() => controller?.abort())
           </p>
         </div>
         <button class="refresh-button" type="button" :disabled="loading" @click="loadWeather">
-          <svg :class="{ spinning: loading }" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <svg :class="{ spinning: loading }" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
             <path d="M20 7v5h-5M4 17v-5h5" />
             <path d="M6.1 7a7 7 0 0 1 11.6-1L20 9M4 15l2.3 3A7 7 0 0 0 17.9 17" />
           </svg>
@@ -93,7 +114,12 @@ onBeforeUnmount(() => controller?.abort())
                 <time :datetime="forecast.date">{{ dateFormatter.format(toLocalDate(forecast.date)) }}</time>
                 <span class="weekday">{{ weekdayFormatter.format(toLocalDate(forecast.date)) }}</span>
               </th>
-              <td><span class="summary">{{ forecast.summary ?? '暂无描述' }}</span></td>
+              <td>
+                <span class="summary-pill" :class="summaryMeta(forecast.summary).tone">
+                  <span>{{ summaryMeta(forecast.summary).zh }}</span>
+                  <span v-if="summaryMeta(forecast.summary).en" class="summary-en">{{ summaryMeta(forecast.summary).en }}</span>
+                </span>
+              </td>
               <td class="temperature">{{ forecast.temperatureC }}<span class="unit">°C</span></td>
               <td class="fahrenheit">{{ forecast.temperatureF }}<span class="unit">°F</span></td>
             </tr>
@@ -104,15 +130,12 @@ onBeforeUnmount(() => controller?.abort())
       <div v-else-if="!error" class="empty-state">接口暂未返回天气数据，可以点击刷新再试一次。</div>
 
       <div class="panel-footer">
-        <span class="demo-dot" aria-hidden="true"></span>
-        <p>演示数据 · 日期、温度与描述由后端生成，温度和描述独立随机，不代表真实天气。</p>
+        <div class="panel-footer-note">
+          <span class="demo-dot" aria-hidden="true"></span>
+          <p>演示数据 · 温度与描述由后端独立随机生成，不代表真实天气。</p>
+        </div>
+        <code class="api-chip">GET /api/weatherforecast</code>
       </div>
     </section>
-
-    <aside class="connection-note" aria-label="接口调用说明">
-      <span class="connection-label">本页调用</span>
-      <code>GET /api/weatherforecast</code>
-      <p>开发时由 Vite 代理至后端 <code>/weatherforecast</code>，无需浏览器跨域访问。</p>
-    </aside>
   </main>
 </template>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { createTodo, deleteTodo, getTodos, updateTodo, type Todo } from '../api/todos'
 
 const todos = ref<Todo[]>([])
@@ -12,10 +12,27 @@ const confirmingId = ref<number | null>(null)
 const deleting = ref(false)
 const error = ref('')
 const notice = ref('')
+let noticeTimer: ReturnType<typeof setTimeout> | undefined
+
 const busy = computed(() => loading.value || adding.value || deleting.value || togglingId.value !== null)
 const completedCount = computed(() => todos.value.filter((item) => item.isCompleted).length)
 const maxTitleLength = 200
 const dateFormat = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short' })
+
+function clearNotice() {
+  if (noticeTimer) clearTimeout(noticeTimer)
+  noticeTimer = undefined
+  notice.value = ''
+}
+
+function showNotice(text: string) {
+  clearNotice()
+  notice.value = text
+  noticeTimer = setTimeout(() => {
+    notice.value = ''
+    noticeTimer = undefined
+  }, 2800)
+}
 
 function errorMessage(cause: unknown) {
   if (cause instanceof Error && (cause.name === 'TimeoutError' || cause instanceof TypeError)) {
@@ -29,7 +46,7 @@ async function loadTodos() {
   loading.value = true
   confirmingId.value = null
   error.value = ''
-  notice.value = ''
+  clearNotice()
   try {
     todos.value = await getTodos()
     loaded.value = true
@@ -46,12 +63,12 @@ async function addTodo() {
   adding.value = true
   confirmingId.value = null
   error.value = ''
-  notice.value = ''
+  clearNotice()
   try {
     const created = await createTodo(value)
     todos.value.unshift(created)
     title.value = ''
-    notice.value = '已新增待办。'
+    showNotice('已新增待办。')
   } catch (cause) {
     error.value = errorMessage(cause)
   } finally {
@@ -64,11 +81,11 @@ async function toggleTodo(item: Todo) {
   togglingId.value = item.id
   confirmingId.value = null
   error.value = ''
-  notice.value = ''
+  clearNotice()
   try {
     const updated = await updateTodo(item.id, item.title, !item.isCompleted)
     todos.value = todos.value.map((entry) => (entry.id === updated.id ? updated : entry))
-    notice.value = updated.isCompleted ? '已标记为完成。' : '已恢复为未完成。'
+    showNotice(updated.isCompleted ? '已标记为完成。' : '已恢复为未完成。')
   } catch (cause) {
     error.value = errorMessage(cause)
   } finally {
@@ -80,12 +97,12 @@ async function removeTodo(id: number) {
   if (busy.value || confirmingId.value !== id) return
   deleting.value = true
   error.value = ''
-  notice.value = ''
+  clearNotice()
   try {
     await deleteTodo(id)
     todos.value = todos.value.filter((item) => item.id !== id)
     confirmingId.value = null
-    notice.value = '已删除待办。'
+    showNotice('已删除待办。')
   } catch (cause) {
     error.value = errorMessage(cause)
   } finally {
@@ -94,6 +111,7 @@ async function removeTodo(id: number) {
 }
 
 onMounted(loadTodos)
+onBeforeUnmount(clearNotice)
 </script>
 
 <template>
@@ -108,9 +126,11 @@ onMounted(loadTodos)
       <div class="panel-header">
         <div>
           <h2 id="list-title">我的待办</h2>
-          <p v-if="loaded && todos.length" class="update-status">
-            共 {{ todos.length }} 项 · 已完成 {{ completedCount }} 项
-          </p>
+          <Transition name="fade-soft" mode="out-in">
+            <p v-if="loaded && todos.length" key="count" class="update-status">
+              共 {{ todos.length }} 项 · 已完成 {{ completedCount }} 项
+            </p>
+          </Transition>
         </div>
         <button class="todo-secondary" type="button" :disabled="busy" @click="loadTodos">刷新列表</button>
       </div>
@@ -126,49 +146,59 @@ onMounted(loadTodos)
         </div>
       </form>
 
-      <p v-if="error" class="error-notice" role="alert">{{ error }}</p>
-      <p class="todo-notice" role="status" v-text="notice" />
+      <Transition name="notice-slide">
+        <p v-if="error" class="error-notice" role="alert">{{ error }}</p>
+      </Transition>
+      <Transition name="notice-slide">
+        <p v-if="notice" class="todo-notice" role="status">{{ notice }}</p>
+      </Transition>
 
-      <p v-if="loading" class="empty-state" role="status">正在加载待办…</p>
-      <p v-else-if="!loaded" class="empty-state">列表还未加载，可点击刷新列表重试。</p>
-      <p v-else-if="!todos.length" class="empty-state">还没有待办，在上方添加第一条吧。</p>
-      <ul v-else class="todo-list" aria-label="待办列表" :aria-busy="busy">
-        <li v-for="item in todos" :key="item.id" class="todo-row" :class="{ 'is-completed': item.isCompleted }">
-          <div class="todo-main">
-            <button
-              class="todo-check"
-              :class="{ 'is-checked': item.isCompleted }"
-              type="button"
-              :aria-pressed="item.isCompleted"
-              :aria-label="item.isCompleted ? `标记未完成：${item.title}` : `标记完成：${item.title}`"
-              :disabled="busy"
-              @click="toggleTodo(item)"
-            >
-              <svg v-if="item.isCompleted" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M3.5 8.5 6.5 11.5 12.5 4.5" />
-              </svg>
-            </button>
-            <div class="todo-info">
-              <p class="todo-name">{{ item.title }}</p>
-              <div class="todo-meta">
-                <span class="todo-status" :class="{ 'is-completed': item.isCompleted }">
-                  {{ item.isCompleted ? '已完成' : '未完成' }}
-                </span>
-                <time :datetime="item.createdAt">{{ dateFormat.format(new Date(item.createdAt)) }}</time>
+      <Transition name="fade-soft" mode="out-in">
+        <p v-if="loading" key="loading" class="empty-state" role="status">正在加载待办…</p>
+        <p v-else-if="!loaded" key="unloaded" class="empty-state">列表还未加载，可点击刷新列表重试。</p>
+        <p v-else-if="!todos.length" key="empty" class="empty-state">还没有待办，在上方添加第一条吧。</p>
+        <TransitionGroup v-else key="list" name="todo-item" tag="ul" class="todo-list" aria-label="待办列表" :aria-busy="busy">
+          <li v-for="item in todos" :key="item.id" class="todo-row" :class="{ 'is-completed': item.isCompleted }">
+            <div class="todo-main">
+              <button
+                class="todo-check"
+                :class="{ 'is-checked': item.isCompleted }"
+                type="button"
+                :aria-pressed="item.isCompleted"
+                :aria-label="item.isCompleted ? `标记未完成：${item.title}` : `标记完成：${item.title}`"
+                :disabled="busy"
+                @click="toggleTodo(item)"
+              >
+                <Transition name="check-pop">
+                  <svg v-if="item.isCompleted" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M3.5 8.5 6.5 11.5 12.5 4.5" />
+                  </svg>
+                </Transition>
+              </button>
+              <div class="todo-info">
+                <p class="todo-name">{{ item.title }}</p>
+                <div class="todo-meta">
+                  <span class="todo-status" :class="{ 'is-completed': item.isCompleted }">
+                    {{ item.isCompleted ? '已完成' : '未完成' }}
+                  </span>
+                  <time :datetime="item.createdAt">{{ dateFormat.format(new Date(item.createdAt)) }}</time>
+                </div>
               </div>
             </div>
-          </div>
-          <div v-if="confirmingId === item.id" class="todo-actions" role="group" :aria-label="`确认删除：${item.title}`">
-            <span>确定删除？</span>
-            <button class="todo-secondary" type="button" :disabled="busy" @click="confirmingId = null">取消</button>
-            <button class="todo-secondary todo-danger" type="button" :disabled="busy" @click="removeTodo(item.id)">
-              {{ deleting ? '删除中…' : '确认删除' }}
-            </button>
-          </div>
-          <button v-else class="todo-secondary todo-danger todo-delete-trigger" type="button" :aria-label="`删除：${item.title}`"
-                  :disabled="busy" @click="confirmingId = item.id">删除</button>
-        </li>
-      </ul>
+            <Transition name="action-swap" mode="out-in">
+              <div v-if="confirmingId === item.id" key="confirm" class="todo-actions" role="group" :aria-label="`确认删除：${item.title}`">
+                <span>确定删除？</span>
+                <button class="todo-secondary" type="button" :disabled="busy" @click="confirmingId = null">取消</button>
+                <button class="todo-secondary todo-danger" type="button" :disabled="busy" @click="removeTodo(item.id)">
+                  {{ deleting ? '删除中…' : '确认删除' }}
+                </button>
+              </div>
+              <button v-else key="trigger" class="todo-secondary todo-danger todo-delete-trigger" type="button" :aria-label="`删除：${item.title}`"
+                      :disabled="busy" @click="confirmingId = item.id">删除</button>
+            </Transition>
+          </li>
+        </TransitionGroup>
+      </Transition>
     </section>
   </main>
 </template>
@@ -188,7 +218,7 @@ onMounted(loadTodos)
   font-size: 14px;
   padding: 10px 14px;
   box-shadow: var(--input-shadow);
-  transition: border-color .15s, box-shadow .15s;
+  transition: border-color .18s ease, box-shadow .18s ease, background .18s ease;
 }
 .todo-form input:hover:not(:disabled) { border-color: var(--line-strong); }
 .todo-form input::placeholder { color: var(--muted); }
@@ -207,25 +237,27 @@ onMounted(loadTodos)
   font-size: 13px;
   cursor: pointer;
   white-space: nowrap;
-  transition: background .15s, border-color .15s, transform .1s;
+  transition: background .18s ease, border-color .18s ease, color .18s ease, transform .12s ease;
 }
 .todo-secondary:hover:not(:disabled) { background: var(--soft); border-color: var(--line-strong); }
-.todo-secondary:active:not(:disabled) { transform: scale(0.98); }
+.todo-secondary:active:not(:disabled) { transform: scale(0.97); }
 .todo-secondary:disabled { opacity: .55; cursor: not-allowed; }
 .todo-danger { color: var(--error-text); }
 .todo-danger:hover:not(:disabled) { background: var(--error-bg); border-color: color-mix(in srgb, var(--error-text) 28%, transparent); }
 .todo-delete-trigger { border-color: transparent; }
-.todo-notice { margin: 0; color: var(--accent); font-size: 12px; }
-.todo-notice:not(:empty) { padding: 0 28px 12px; }
-.todo-list { list-style: none; padding: 0; margin: 0; }
+.todo-notice { margin: 0; padding: 0 28px 12px; color: var(--accent); font-size: 12px; }
+.todo-list { position: relative; list-style: none; padding: 0; margin: 0; }
 .todo-row {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
   gap: 16px;
   justify-content: space-between;
   padding: 16px 28px;
   border-top: 1px solid var(--line);
-  transition: background .15s;
+  background: var(--surface);
+  transition: background .18s ease;
 }
 .todo-row:hover { background: var(--row-hover); }
 .todo-main { display: flex; align-items: flex-start; gap: 13px; min-width: 0; flex: 1; }
@@ -243,9 +275,9 @@ onMounted(loadTodos)
   justify-content: center;
   padding: 0;
   cursor: pointer;
-  transition: border-color .15s, background .15s, transform .1s;
+  transition: border-color .22s ease, background .22s ease, transform .16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow .18s ease;
 }
-.todo-check:hover:not(:disabled) { border-color: var(--accent); }
+.todo-check:hover:not(:disabled) { border-color: var(--accent); transform: scale(1.06); }
 .todo-check:active:not(:disabled) { transform: scale(0.92); }
 .todo-check.is-checked {
   border-color: var(--tone-mild-text);
@@ -253,18 +285,92 @@ onMounted(loadTodos)
 }
 .todo-check:disabled { opacity: .55; cursor: not-allowed; }
 .todo-info { min-width: 0; }
-.todo-name { margin: 0 0 6px; font-size: 15px; font-weight: 550; line-height: 1.45; overflow-wrap: anywhere; transition: color .15s, opacity .15s; }
-.todo-row.is-completed .todo-name { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--line-strong); }
+.todo-name {
+  margin: 0 0 6px;
+  font-size: 15px;
+  font-weight: 550;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  transition: color .24s ease, opacity .24s ease;
+}
+.todo-row.is-completed .todo-name {
+  color: var(--muted);
+  opacity: .78;
+  text-decoration: line-through;
+  text-decoration-color: var(--line-strong);
+}
 .todo-meta, .todo-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; color: var(--muted); font-size: 12px; }
-.todo-status { background: var(--soft); color: var(--muted); padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 500; }
+.todo-status {
+  background: var(--soft);
+  color: var(--muted);
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 500;
+  transition: background .24s ease, color .24s ease;
+}
 .todo-status.is-completed { background: var(--tone-mild-bg); color: var(--tone-mild-text); }
+
+/* 列表增删与重排动画 */
+.todo-item-enter-active {
+  transition: opacity .28s cubic-bezier(0.22, 1, 0.36, 1), transform .28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.todo-item-leave-active {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 0;
+  transition: opacity .22s ease, transform .22s ease;
+}
+.todo-item-move {
+  transition: transform .28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.todo-item-enter-from {
+  opacity: 0;
+  transform: translateY(-10px) scale(0.985);
+}
+.todo-item-leave-to {
+  opacity: 0;
+  transform: translateX(16px) scale(0.98);
+}
+
+/* 勾选图标轻弹入场 */
+.check-pop-enter-active {
+  transition: opacity .18s ease, transform .22s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.check-pop-leave-active {
+  transition: opacity .12s ease, transform .12s ease;
+}
+.check-pop-enter-from,
+.check-pop-leave-to {
+  opacity: 0;
+  transform: scale(0.45);
+}
+
+/* 删除按钮 <-> 二次确认栏平滑切换 */
+.action-swap-enter-active,
+.action-swap-leave-active {
+  transition: opacity .16s ease, transform .18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.action-swap-enter-from {
+  opacity: 0;
+  transform: translateX(6px);
+}
+.action-swap-leave-to {
+  opacity: 0;
+  transform: translateX(-6px);
+}
+
 @media (max-width: 600px) {
   .todo-form { padding: 0 16px 16px; }
-  .todo-notice:not(:empty) { padding-inline: 16px; }
+  .todo-notice { padding-inline: 16px; }
   .todo-row { padding: 14px 16px; flex-wrap: wrap; gap: 10px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .todo-form input, .todo-secondary, .todo-row, .todo-check, .todo-name { transition: none; }
-  .todo-secondary:active:not(:disabled), .todo-check:active:not(:disabled) { transform: none; }
+  .todo-form input, .todo-secondary, .todo-row, .todo-check, .todo-name, .todo-status,
+  .todo-item-enter-active, .todo-item-leave-active, .todo-item-move,
+  .check-pop-enter-active, .check-pop-leave-active,
+  .action-swap-enter-active, .action-swap-leave-active { transition: none; }
+  .todo-secondary:active:not(:disabled), .todo-check:hover:not(:disabled), .todo-check:active:not(:disabled) { transform: none; }
 }
 </style>

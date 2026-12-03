@@ -6,6 +6,7 @@ const forecasts = ref<WeatherForecast[]>([])
 const loading = ref(false)
 const error = ref('')
 const updatedAt = ref('')
+const renderBatch = ref(0)
 let controller: AbortController | undefined
 
 const dateFormatter = new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric' })
@@ -49,6 +50,7 @@ async function loadWeather() {
 
   try {
     forecasts.value = await getWeatherForecast(request.signal)
+    renderBatch.value += 1
     updatedAt.value = timeFormatter.format(new Date())
   } catch (cause) {
     if (request.signal.aborted) return
@@ -96,38 +98,47 @@ onBeforeUnmount(() => controller?.abort())
         </button>
       </div>
 
-      <div v-if="error" class="error-notice" role="alert">
-        <strong>暂时没能获取天气</strong>
-        <p>{{ error }}</p>
-        <p v-if="forecasts.length">下方保留的是上次成功获取的数据。</p>
-      </div>
+      <Transition name="notice-slide">
+        <div v-if="error" class="error-notice" role="alert">
+          <strong>暂时没能获取天气</strong>
+          <p>{{ error }}</p>
+          <p v-if="forecasts.length">下方保留的是上次成功获取的数据。</p>
+        </div>
+      </Transition>
 
-      <div v-if="forecasts.length" class="table-wrapper">
-        <table>
-          <caption class="sr-only">未来五天的日期、天气描述、摄氏温度与华氏温度</caption>
-          <thead>
-            <tr><th scope="col">日期</th><th scope="col">天气描述</th><th scope="col">摄氏</th><th scope="col">华氏</th></tr>
-          </thead>
-          <tbody>
-            <tr v-for="forecast in forecasts" :key="forecast.date">
-              <th scope="row">
-                <time :datetime="forecast.date">{{ dateFormatter.format(toLocalDate(forecast.date)) }}</time>
-                <span class="weekday">{{ weekdayFormatter.format(toLocalDate(forecast.date)) }}</span>
-              </th>
-              <td>
-                <span class="summary-pill" :class="summaryMeta(forecast.summary).tone">
-                  <span>{{ summaryMeta(forecast.summary).zh }}</span>
-                  <span v-if="summaryMeta(forecast.summary).en" class="summary-en">{{ summaryMeta(forecast.summary).en }}</span>
-                </span>
-              </td>
-              <td class="temperature">{{ forecast.temperatureC }}<span class="unit">°C</span></td>
-              <td class="fahrenheit">{{ forecast.temperatureF }}<span class="unit">°F</span></td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <div v-else-if="loading" class="empty-state">正在连接天气服务…</div>
-      <div v-else-if="!error" class="empty-state">接口暂未返回天气数据，可以点击刷新再试一次。</div>
+      <Transition name="fade-soft" mode="out-in">
+        <div v-if="forecasts.length" key="table" class="table-wrapper">
+          <table>
+            <caption class="sr-only">未来五天的日期、天气描述、摄氏温度与华氏温度</caption>
+            <thead>
+              <tr><th scope="col">日期</th><th scope="col">天气描述</th><th scope="col">摄氏</th><th scope="col">华氏</th></tr>
+            </thead>
+            <tbody class="weather-tbody" :class="{ 'is-refreshing': loading }">
+              <tr
+                v-for="(forecast, index) in forecasts"
+                :key="`${renderBatch}-${forecast.date}`"
+                class="weather-row"
+                :style="`--row-index: ${index}`"
+              >
+                <th scope="row">
+                  <time :datetime="forecast.date">{{ dateFormatter.format(toLocalDate(forecast.date)) }}</time>
+                  <span class="weekday">{{ weekdayFormatter.format(toLocalDate(forecast.date)) }}</span>
+                </th>
+                <td>
+                  <span class="summary-pill" :class="summaryMeta(forecast.summary).tone">
+                    <span>{{ summaryMeta(forecast.summary).zh }}</span>
+                    <span v-if="summaryMeta(forecast.summary).en" class="summary-en">{{ summaryMeta(forecast.summary).en }}</span>
+                  </span>
+                </td>
+                <td class="temperature">{{ forecast.temperatureC }}<span class="unit">°C</span></td>
+                <td class="fahrenheit">{{ forecast.temperatureF }}<span class="unit">°F</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div v-else-if="loading" key="loading" class="empty-state">正在连接天气服务…</div>
+        <div v-else-if="!error" key="empty" class="empty-state">接口暂未返回天气数据，可以点击刷新再试一次。</div>
+      </Transition>
 
       <div class="panel-footer">
         <div class="panel-footer-note">

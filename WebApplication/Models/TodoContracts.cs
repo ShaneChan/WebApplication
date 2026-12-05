@@ -16,6 +16,11 @@ public sealed class UpdateTodoRequest
     public required bool IsCompleted { get; init; }
 }
 
+public sealed class SetTodoCompletionRequest
+{
+    public required bool IsCompleted { get; init; }
+}
+
 public sealed record TodoResponse(int Id, string Title, bool IsCompleted, DateTimeOffset CreatedAt)
 {
     public static TodoResponse From(TodoItem item) => new(item.Id, item.Title, item.IsCompleted, item.CreatedAt);

@@ -16,7 +16,7 @@ async function request(path: string, init?: RequestInit): Promise<Response> {
   })
 
   if (!response.ok) {
-    if (response.status === 400) throw new Error('请求参数无效，请检查待办标题。')
+    if (response.status === 400) throw new Error('待办请求参数无效，请检查后重试。')
     if (response.status === 404) throw new Error('未找到待办或接口，请确认后端已启动，然后刷新列表。')
     throw new Error(`待办接口请求失败（HTTP ${response.status}），请检查后端和数据库连接。`)
   }
@@ -55,14 +55,13 @@ export async function createTodo(title: string): Promise<Todo> {
   return data
 }
 
-export async function updateTodo(id: number, title: string, isCompleted: boolean): Promise<Todo> {
-  const data = await readJson(await request(`${basePath}/${id}`, {
-    method: 'PUT',
+export async function setTodoCompletion(id: number, isCompleted: boolean): Promise<void> {
+  const response = await request(`${basePath}/${id}/completion`, {
+    method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ title, isCompleted }),
-  }))
-  if (!isTodo(data)) throw new Error('更新待办的响应格式不正确，请先刷新列表。')
-  return data
+    body: JSON.stringify({ isCompleted }),
+  })
+  if (response.status !== 204) throw new Error('没有收到更新确认，请先刷新列表。')
 }
 
 export async function deleteTodo(id: number): Promise<void> {

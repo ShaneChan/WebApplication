@@ -63,6 +63,18 @@ public sealed class TodosController(AppDbContext db) : ControllerBase
         return TodoResponse.From(todo);
     }
 
+    [HttpPatch("{id:int}/completion")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> SetCompletion(int id, SetTodoCompletionRequest request, CancellationToken cancellationToken)
+    {
+        var updated = await db.Todos
+            .Where(item => item.Id == id)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(item => item.IsCompleted, request.IsCompleted), cancellationToken);
+        return updated == 0 ? NotFound() : NoContent();
+    }
+
     [HttpDelete("{id:int}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]

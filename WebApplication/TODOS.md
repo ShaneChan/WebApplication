@@ -36,8 +36,9 @@
 | `GET /todos/{id}` | 无 | `200`，一条待办 |
 | `POST /todos` | `{"title":"学习 EF Core"}` | `201`，新记录，`Location` 指向查询地址 |
 | `PUT /todos/{id}` | `{"title":"复习 EF Core","isCompleted":true}` | `200`，更新后的记录 |
+| `PATCH /todos/{id}/completion` | `{"isCompleted":true}` | `204`，只更新完成状态 |
 | `DELETE /todos/{id}` | 无 | `204`，无响应体 |
 
-待办返回 `id`、`title`、`isCompleted` 和 UTC 创建时间 `createdAt`。标题不能留空，原始输入最长 200 字符，保存前会去掉首尾空白。新建时默认未完成；更新时必须提供标题和完成状态。无效请求返回 `400`；按 ID 查、改、删时记录不存在返回 `404`。
+待办返回 `id`、`title`、`isCompleted` 和 UTC 创建时间 `createdAt`。标题不能留空，原始输入最长 200 字符，保存前会去掉首尾空白。新建时默认未完成。`PUT` 必须提供标题和完成状态，`PATCH` 只需要完成状态。无效请求返回 `400`。按 ID 查、改、删时记录不存在返回 `404`。
 
 这是本地学习用的 CRUD，暂未加入登录或用户级数据隔离，不要直接对公网开放写接口。列表暂未分页。

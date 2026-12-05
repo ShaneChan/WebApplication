@@ -46,8 +46,10 @@ onBeforeUnmount(() => window.removeEventListener('popstate', syncPath))
     </header>
 
     <Transition name="page-fade" mode="out-in">
-      <TodoPage v-if="isTodos" key="todos" />
-      <WeatherPage v-else key="weather" />
+      <KeepAlive include="TodoPage">
+        <TodoPage v-if="isTodos" key="todos" />
+        <WeatherPage v-else key="weather" />
+      </KeepAlive>
     </Transition>
 
     <footer class="site-footer">从一个接口开始，连接页面与服务。</footer>

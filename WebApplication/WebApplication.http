@@ -39,6 +39,15 @@ Content-Type: application/json
   "isCompleted": true
 }
 
+### 仅更新完成状态
+
+PATCH {{WebApplication_HostAddress}}/todos/{{TodoId}}/completion
+Content-Type: application/json
+
+{
+  "isCompleted": false
+}
+
 ### 删除待办
 
 DELETE {{WebApplication_HostAddress}}/todos/{{TodoId}}

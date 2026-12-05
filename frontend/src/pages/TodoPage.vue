@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { createTodo, deleteTodo, getTodos, updateTodo, type Todo } from '../api/todos'
+import { computed, onActivated, onDeactivated, ref } from 'vue'
+import { createTodo, deleteTodo, getTodos, setTodoCompletion, type Todo } from '../api/todos'
 
 const todos = ref<Todo[]>([])
 const title = ref('')
@@ -78,14 +78,15 @@ async function addTodo() {
 
 async function toggleTodo(item: Todo) {
   if (busy.value) return
+  const isCompleted = !item.isCompleted
   togglingId.value = item.id
   confirmingId.value = null
   error.value = ''
   clearNotice()
   try {
-    const updated = await updateTodo(item.id, item.title, !item.isCompleted)
-    todos.value = todos.value.map((entry) => (entry.id === updated.id ? updated : entry))
-    showNotice(updated.isCompleted ? '已标记为完成。' : '已恢复为未完成。')
+    await setTodoCompletion(item.id, isCompleted)
+    item.isCompleted = isCompleted
+    showNotice(isCompleted ? '已标记为完成。' : '已恢复为未完成。')
   } catch (cause) {
     error.value = errorMessage(cause)
   } finally {
@@ -110,8 +111,8 @@ async function removeTodo(id: number) {
   }
 }
 
-onMounted(loadTodos)
-onBeforeUnmount(clearNotice)
+onActivated(loadTodos)
+onDeactivated(clearNotice)
 </script>
 
 <template>
@@ -149,9 +150,11 @@ onBeforeUnmount(clearNotice)
       <Transition name="notice-slide">
         <p v-if="error" class="error-notice" role="alert">{{ error }}</p>
       </Transition>
-      <Transition name="notice-slide">
-        <p v-if="notice" class="todo-notice" role="status">{{ notice }}</p>
-      </Transition>
+      <div role="status" aria-atomic="true">
+        <Transition name="notice-slide">
+          <p v-if="notice" class="todo-notice">{{ notice }}</p>
+        </Transition>
+      </div>
 
       <Transition name="fade-soft" mode="out-in">
         <p v-if="loading" key="loading" class="empty-state" role="status">正在加载待办…</p>

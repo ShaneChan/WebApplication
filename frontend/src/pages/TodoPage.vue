@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onActivated, onDeactivated, ref } from 'vue'
+import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref } from 'vue'
 import { createTodo, deleteTodo, getTodos, setTodoCompletion, type Todo } from '../api/todos'
 
 const todos = ref<Todo[]>([])
@@ -111,8 +111,10 @@ async function removeTodo(id: number) {
   }
 }
 
+onMounted(loadTodos)
 onActivated(loadTodos)
 onDeactivated(clearNotice)
+onBeforeUnmount(clearNotice)
 </script>
 
 <template>
@@ -157,10 +159,10 @@ onDeactivated(clearNotice)
       </div>
 
       <Transition name="fade-soft" mode="out-in">
-        <p v-if="loading" key="loading" class="empty-state" role="status">正在加载待办…</p>
+        <p v-if="loading && !loaded" key="loading" class="empty-state" role="status">正在加载待办…</p>
         <p v-else-if="!loaded" key="unloaded" class="empty-state">列表还未加载，可点击刷新列表重试。</p>
         <p v-else-if="!todos.length" key="empty" class="empty-state">还没有待办，在上方添加第一条吧。</p>
-        <TransitionGroup v-else key="list" name="todo-item" tag="ul" class="todo-list" aria-label="待办列表" :aria-busy="busy">
+        <TransitionGroup v-else key="list" name="todo-item" tag="ul" class="todo-list" :class="{ 'is-refreshing': loading }" aria-label="待办列表" :aria-busy="busy">
           <li v-for="item in todos" :key="item.id" class="todo-row" :class="{ 'is-completed': item.isCompleted }">
             <div class="todo-main">
               <button
@@ -249,7 +251,8 @@ onDeactivated(clearNotice)
 .todo-danger:hover:not(:disabled) { background: var(--error-bg); border-color: color-mix(in srgb, var(--error-text) 28%, transparent); }
 .todo-delete-trigger { border-color: transparent; }
 .todo-notice { margin: 0; padding: 0 28px 12px; color: var(--accent); font-size: 12px; }
-.todo-list { position: relative; list-style: none; padding: 0; margin: 0; }
+.todo-list { position: relative; list-style: none; padding: 0; margin: 0; transition: opacity .22s ease; }
+.todo-list.is-refreshing { opacity: .55; }
 .todo-row {
   position: relative;
   z-index: 1;
@@ -370,7 +373,7 @@ onDeactivated(clearNotice)
   .todo-row { padding: 14px 16px; flex-wrap: wrap; gap: 10px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .todo-form input, .todo-secondary, .todo-row, .todo-check, .todo-name, .todo-status,
+  .todo-form input, .todo-secondary, .todo-list, .todo-row, .todo-check, .todo-name, .todo-status,
   .todo-item-enter-active, .todo-item-leave-active, .todo-item-move,
   .check-pop-enter-active, .check-pop-leave-active,
   .action-swap-enter-active, .action-swap-leave-active { transition: none; }

@@ -3,23 +3,39 @@ import { computed, onBeforeUnmount, onMounted, ref, watchEffect } from 'vue'
 import TodoPage from './pages/TodoPage.vue'
 import WeatherPage from './pages/WeatherPage.vue'
 
-const currentPath = ref(window.location.pathname)
-const isTodos = computed(() => /^\/todos\/?$/.test(currentPath.value))
+function normalizePath(path: string) {
+  return path.length > 1 ? path.replace(/\/+$/, '') : path
+}
+
+const currentPath = ref(normalizePath(window.location.pathname))
+const page = computed<'weather' | 'todos' | 'not-found'>(() => {
+  if (currentPath.value === '/') return 'weather'
+  if (currentPath.value === '/todos') return 'todos'
+  return 'not-found'
+})
 
 watchEffect(() => {
-  document.title = isTodos.value ? '待办事项 · Vue + .NET' : '天气预报 · Vue + .NET'
+  if (page.value === 'todos') {
+    document.title = '待办事项 · Vue + .NET'
+  } else if (page.value === 'weather') {
+    document.title = '天气预报 · Vue + .NET'
+  } else {
+    document.title = '页面未找到 · Vue + .NET'
+  }
 })
 
 function syncPath() {
-  currentPath.value = window.location.pathname
+  currentPath.value = normalizePath(window.location.pathname)
 }
 
 function navigate(path: string, event: MouseEvent) {
   if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
   event.preventDefault()
-  if (currentPath.value === path) return
-  window.history.pushState(null, '', path)
-  currentPath.value = path
+  const target = normalizePath(path)
+  if (currentPath.value === target) return
+  window.history.pushState(null, '', target)
+  currentPath.value = target
+  window.scrollTo({ top: 0 })
 }
 
 onMounted(() => window.addEventListener('popstate', syncPath))
@@ -40,15 +56,31 @@ onBeforeUnmount(() => window.removeEventListener('popstate', syncPath))
         <span>天气手记</span>
       </a>
       <nav class="site-nav" aria-label="主导航">
-        <a href="/" :aria-current="isTodos ? undefined : 'page'" @click="navigate('/', $event)">天气</a>
-        <a href="/todos" :aria-current="isTodos ? 'page' : undefined" @click="navigate('/todos', $event)">待办事项</a>
+        <a href="/" :aria-current="page === 'weather' ? 'page' : undefined" @click="navigate('/', $event)">天气</a>
+        <a href="/todos" :aria-current="page === 'todos' ? 'page' : undefined" @click="navigate('/todos', $event)">待办事项</a>
       </nav>
     </header>
 
     <Transition name="page-fade" mode="out-in">
       <KeepAlive include="TodoPage">
-        <TodoPage v-if="isTodos" key="todos" />
-        <WeatherPage v-else key="weather" />
+        <TodoPage v-if="page === 'todos'" key="todos" />
+        <WeatherPage v-else-if="page === 'weather'" key="weather" />
+        <main v-else key="not-found">
+          <section class="intro" aria-labelledby="not-found-title">
+            <p class="eyebrow">404</p>
+            <h1 id="not-found-title">页面未找到</h1>
+            <p class="intro-copy">当前地址不存在，你可以返回天气首页或查看待办事项。</p>
+          </section>
+          <section class="panel">
+            <div class="panel-header">
+              <div>
+                <h2>返回可用页面</h2>
+                <p class="update-status">可用路径：<code>/</code> 或 <code>/todos</code></p>
+              </div>
+              <a class="primary-button" href="/" style="text-decoration: none;" @click="navigate('/', $event)">返回天气首页</a>
+            </div>
+          </section>
+        </main>
       </KeepAlive>
     </Transition>
 

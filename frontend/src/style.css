@@ -54,12 +54,12 @@ h1 { font-family: var(--font-serif); font-size: clamp(30px, 4.6vw, 42px); font-w
 .mobile-break { display: none; }
 .intro-copy { color: var(--muted); font-size: 14px; line-height: 1.8; margin: 12px 0 0; }
 
-.forecast-panel { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; box-shadow: var(--shadow); }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; box-shadow: var(--shadow); }
 .panel-header { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 22px 28px; }
 h2 { font-family: var(--font-serif); font-size: 19px; font-weight: 600; margin: 0 0 4px; }
 .update-status { color: var(--muted); font-size: 12px; margin: 0; }
 
-.refresh-button {
+.primary-button {
   border: 0;
   border-radius: 10px;
   background: var(--accent);
@@ -76,9 +76,10 @@ h2 { font-family: var(--font-serif); font-size: 19px; font-weight: 600; margin: 
   min-height: 40px;
   transition: background .15s, transform .1s, box-shadow .15s;
 }
-.refresh-button:hover:not(:disabled) { background: var(--accent-hover); }
-.refresh-button:active:not(:disabled) { transform: scale(0.98); }
-.refresh-button:disabled { cursor: wait; opacity: .6; }
+.primary-button:hover:not(:disabled) { background: var(--accent-hover); }
+.primary-button:active:not(:disabled) { transform: scale(0.98); }
+.primary-button:disabled { cursor: not-allowed; opacity: .6; }
+.primary-button.is-loading:disabled { cursor: wait; }
 
 .table-wrapper { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; text-align: left; white-space: nowrap; }
@@ -217,11 +218,11 @@ code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size
 
 @media (prefers-reduced-motion: reduce) {
   .spinning, .weather-row { animation: none; }
-  .refresh-button, .site-nav a, tbody tr, .weather-tbody,
+  .primary-button, .site-nav a, tbody tr, .weather-tbody,
   .page-fade-enter-active, .page-fade-leave-active,
   .fade-soft-enter-active, .fade-soft-leave-active,
   .notice-slide-enter-active, .notice-slide-leave-active { transition: none; }
-  .refresh-button:active:not(:disabled), .site-nav a:active { transform: none; }
+  .primary-button:active:not(:disabled), .site-nav a:active { transform: none; }
 }
 
 @media (max-width: 600px) {
@@ -235,7 +236,7 @@ code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size
   .panel-header { padding: 18px 16px; gap: 10px; }
   h2 { font-size: 17px; }
   .update-status { font-size: 11px; }
-  .refresh-button { padding: 9px 12px; font-size: 12px; gap: 5px; }
+  .primary-button { padding: 9px 12px; font-size: 12px; gap: 5px; }
   th, td { padding: 15px 8px; }
   th:first-child { padding-left: 16px; }
   th:last-child, td:last-child { padding-right: 16px; }
@@ -278,5 +279,5 @@ code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size
     --error-bg: #3e2426;
     --error-text: #f7a8a8;
   }
-  .refresh-button { color: #1c1917; }
+  .primary-button { color: #1c1917; }
 }

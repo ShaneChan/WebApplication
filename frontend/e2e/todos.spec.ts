@@ -159,3 +159,102 @@ test('保存还没完成时切到天气再返回，保存成功后自动更新�
   await expect(page.getByRole('listitem')).toContainText('慢请求保存的待办')
   await expect(title).toBeEmpty()
 })
+
+test('切到天气期间后台保存失败，返回待办页仍保留错误提示', async ({ page }) => {
+  const todos: Todo[] = []
+  let releaseSave!: () => void
+  const saveGate = new Promise<void>((resolve) => { releaseSave = resolve })
+  await page.route(isTodoApi, async (route) => {
+    const request = route.request()
+    if (request.method() === 'GET') {
+      await route.fulfill({ json: todos })
+    } else if (request.method() === 'POST') {
+      await saveGate
+      await route.fulfill({ status: 503 })
+    } else {
+      await route.fulfill({ status: 501 })
+    }
+  })
+
+  await page.goto('/todos')
+  await expect(page.getByText('还没有待办，在上方添加第一条吧。')).toBeVisible()
+  const title = page.getByLabel('待办标题')
+  await title.fill('切页期间失败的待办')
+
+  const saving = page.waitForRequest((request) =>
+    request.method() === 'POST' && isTodoApi(new URL(request.url())))
+  const failedResponse = page.waitForResponse((response) =>
+    response.request().method() === 'POST' && isTodoApi(new URL(response.url())))
+
+  await page.getByRole('button', { name: '新增待办' }).click()
+  await saving
+  await page.getByRole('link', { name: '天气', exact: true }).click()
+  await expect(page.getByRole('heading', { name: '五日天气预报' })).toBeVisible()
+
+  releaseSave()
+  await failedResponse
+
+  await page.getByRole('link', { name: '待办事项' }).click()
+  await expect(page.getByRole('alert')).toContainText('HTTP 503')
+  await expect(title).toHaveValue('切页期间失败的待办')
+})
+
+test('切到天气期间后台保存成功，返回待办页自动补播成功提示且空提交光标为禁用态', async ({ page }) => {
+  let todos: Todo[] = []
+  let releaseSave!: () => void
+  const saveGate = new Promise<void>((resolve) => { releaseSave = resolve })
+  await page.route(isTodoApi, async (route) => {
+    const request = route.request()
+    if (request.method() === 'GET') {
+      await route.fulfill({ json: todos })
+    } else if (request.method() === 'POST') {
+      await saveGate
+      const item = { id: 2, title: '后台完成的待办', isCompleted: false, createdAt: '2026-11-18T12:30:00Z' }
+      todos = [item]
+      await route.fulfill({ status: 201, json: item })
+    } else {
+      await route.fulfill({ status: 501 })
+    }
+  })
+
+  await page.goto('/todos')
+  const submit = page.getByRole('button', { name: '新增待办' })
+  await expect(submit).toBeDisabled()
+  expect(await submit.evaluate((el) => getComputedStyle(el).cursor)).toBe('not-allowed')
+
+  const title = page.getByLabel('待办标题')
+  await title.fill('后台完成的待办')
+
+  const saving = page.waitForRequest((request) =>
+    request.method() === 'POST' && isTodoApi(new URL(request.url())))
+  const savedResponse = page.waitForResponse((response) =>
+    response.request().method() === 'POST' && isTodoApi(new URL(response.url())))
+
+  await submit.click()
+  await saving
+  await page.getByRole('link', { name: '天气', exact: true }).click()
+  await expect(page.getByRole('heading', { name: '五日天气预报' })).toBeVisible()
+
+  releaseSave()
+  await savedResponse
+
+  await page.getByRole('link', { name: '待办事项' }).click()
+  await expect(page.getByRole('listitem')).toContainText('后台完成的待办')
+  await expect(page.getByRole('status')).toHaveText('已新增待办。')
+
+  const item = page.getByRole('listitem').filter({ hasText: '后台完成的待办' })
+  await item.getByRole('button', { name: '删除：后台完成的待办' }).click()
+  await expect(item.getByRole('button', { name: '取消' })).toBeFocused()
+  await item.getByRole('button', { name: '取消' }).click()
+  await expect(item.getByRole('button', { name: '删除：后台完成的待办' })).toBeFocused()
+})
+
+test('访问未知路径展示 404 且不高亮导航项', async ({ page }) => {
+  await page.goto('/not-a-real-page')
+  await expect(page.getByRole('heading', { name: '页面未找到' })).toBeVisible()
+  await expect(page.getByRole('link', { name: '天气', exact: true })).not.toHaveAttribute('aria-current', 'page')
+  await expect(page.getByRole('link', { name: '待办事项' })).not.toHaveAttribute('aria-current', 'page')
+  await page.getByRole('link', { name: '返回天气首页' }).click()
+  await expect(page).toHaveURL(/\/$/)
+  await expect(page.getByRole('heading', { name: '五日天气预报' })).toBeVisible()
+})

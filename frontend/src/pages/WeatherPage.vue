@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { getWeatherForecast, type WeatherForecast } from '../api/weather'
 
 const forecasts = ref<WeatherForecast[]>([])
@@ -40,6 +40,18 @@ function toLocalDate(value: string) {
   return new Date(year, month - 1, day)
 }
 
+const weatherRows = computed(() =>
+  forecasts.value.map((forecast) => {
+    const localDate = toLocalDate(forecast.date)
+    return {
+      ...forecast,
+      formattedDate: dateFormatter.format(localDate),
+      weekday: weekdayFormatter.format(localDate),
+      summaryInfo: summaryMeta(forecast.summary),
+    }
+  }),
+)
+
 async function loadWeather() {
   if (loading.value) return
 
@@ -58,7 +70,7 @@ async function loadWeather() {
     if (cause instanceof Error && cause.name === 'TimeoutError') {
       error.value = '请求超时，请检查后端连接后重试。'
     } else if (cause instanceof TypeError) {
-      error.value = '无法连接天气服务，请确认后端已在 http://localhost:5185 启动。'
+      error.value = '无法连接天气服务，请确认后端已正常启动后重试。'
     } else {
       error.value = cause instanceof Error ? cause.message : '天气加载失败，请稍后重试。'
     }
@@ -79,7 +91,7 @@ onBeforeUnmount(() => controller?.abort())
       <p class="intro-copy">由 Vue 展示，由 ASP.NET Core 提供数据。点击刷新即可重新获取。</p>
     </section>
 
-    <section class="forecast-panel" aria-labelledby="forecast-title" :aria-busy="loading">
+    <section class="panel" aria-labelledby="forecast-title" :aria-busy="loading">
       <div class="panel-header">
         <div>
           <h2 id="forecast-title">五日天气预报</h2>
@@ -89,7 +101,7 @@ onBeforeUnmount(() => controller?.abort())
             <template v-else>等待获取数据</template>
           </p>
         </div>
-        <button class="refresh-button" type="button" :disabled="loading" @click="loadWeather">
+        <button class="primary-button" :class="{ 'is-loading': loading }" type="button" :disabled="loading" @click="loadWeather">
           <svg :class="{ spinning: loading }" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
             <path d="M20 7v5h-5M4 17v-5h5" />
             <path d="M6.1 7a7 7 0 0 1 11.6-1L20 9M4 15l2.3 3A7 7 0 0 0 17.9 17" />
@@ -98,16 +110,18 @@ onBeforeUnmount(() => controller?.abort())
         </button>
       </div>
 
-      <Transition name="notice-slide">
-        <div v-if="error" class="error-notice" role="alert">
-          <strong>暂时没能获取天气</strong>
-          <p>{{ error }}</p>
-          <p v-if="forecasts.length">下方保留的是上次成功获取的数据。</p>
-        </div>
-      </Transition>
+      <div aria-live="assertive" aria-atomic="true">
+        <Transition name="notice-slide">
+          <div v-if="error" class="error-notice" role="alert">
+            <strong>暂时没能获取天气</strong>
+            <p>{{ error }}</p>
+            <p v-if="forecasts.length">下方保留的是上次成功获取的数据。</p>
+          </div>
+        </Transition>
+      </div>
 
       <Transition name="fade-soft" mode="out-in">
-        <div v-if="forecasts.length" key="table" class="table-wrapper">
+        <div v-if="weatherRows.length" key="table" class="table-wrapper">
           <table>
             <caption class="sr-only">未来五天的日期、天气描述、摄氏温度与华氏温度</caption>
             <thead>
@@ -115,23 +129,23 @@ onBeforeUnmount(() => controller?.abort())
             </thead>
             <tbody class="weather-tbody" :class="{ 'is-refreshing': loading }">
               <tr
-                v-for="(forecast, index) in forecasts"
-                :key="`${renderBatch}-${forecast.date}`"
+                v-for="(row, index) in weatherRows"
+                :key="`${renderBatch}-${row.date}`"
                 class="weather-row"
                 :style="`--row-index: ${index}`"
               >
                 <th scope="row">
-                  <time :datetime="forecast.date">{{ dateFormatter.format(toLocalDate(forecast.date)) }}</time>
-                  <span class="weekday">{{ weekdayFormatter.format(toLocalDate(forecast.date)) }}</span>
+                  <time :datetime="row.date">{{ row.formattedDate }}</time>
+                  <span class="weekday">{{ row.weekday }}</span>
                 </th>
                 <td>
-                  <span class="summary-pill" :class="summaryMeta(forecast.summary).tone">
-                    <span>{{ summaryMeta(forecast.summary).zh }}</span>
-                    <span v-if="summaryMeta(forecast.summary).en" class="summary-en">{{ summaryMeta(forecast.summary).en }}</span>
+                  <span class="summary-pill" :class="row.summaryInfo.tone">
+                    <span>{{ row.summaryInfo.zh }}</span>
+                    <span v-if="row.summaryInfo.en" class="summary-en">{{ row.summaryInfo.en }}</span>
                   </span>
                 </td>
-                <td class="temperature">{{ forecast.temperatureC }}<span class="unit">°C</span></td>
-                <td class="fahrenheit">{{ forecast.temperatureF }}<span class="unit">°F</span></td>
+                <td class="temperature">{{ row.temperatureC }}<span class="unit">°C</span></td>
+                <td class="fahrenheit">{{ row.temperatureF }}<span class="unit">°F</span></td>
               </tr>
             </tbody>
           </table>

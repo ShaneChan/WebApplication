@@ -13,6 +13,10 @@ const deleting = ref(false)
 const error = ref('')
 const notice = ref('')
 let noticeTimer: ReturnType<typeof setTimeout> | undefined
+let isActive = false
+let pendingNotice = ''
+let hasUnreadMutationError = false
+let pendingFocus: { id: number; target: 'cancel' | 'trigger' } | null = null
 
 const busy = computed(() => loading.value || adding.value || deleting.value || togglingId.value !== null)
 const completedCount = computed(() => todos.value.filter((item) => item.isCompleted).length)
@@ -26,12 +30,24 @@ function clearNotice() {
 }
 
 function showNotice(text: string) {
+  if (!isActive) {
+    pendingNotice = text
+    return
+  }
+  pendingNotice = ''
   clearNotice()
   notice.value = text
   noticeTimer = setTimeout(() => {
     notice.value = ''
     noticeTimer = undefined
   }, 2800)
+}
+
+function recordMutationError(cause: unknown) {
+  error.value = errorMessage(cause)
+  if (!isActive) {
+    hasUnreadMutationError = true
+  }
 }
 
 function errorMessage(cause: unknown) {
@@ -41,12 +57,17 @@ function errorMessage(cause: unknown) {
   return cause instanceof Error ? cause.message : '操作未完成，请稍后重试。'
 }
 
-async function loadTodos() {
+async function loadTodos(options?: { preserveError?: boolean; preserveNotice?: boolean }) {
   if (busy.value) return
   loading.value = true
   confirmingId.value = null
-  error.value = ''
-  clearNotice()
+  if (!options?.preserveError) {
+    error.value = ''
+    hasUnreadMutationError = false
+  }
+  if (!options?.preserveNotice) {
+    clearNotice()
+  }
   try {
     todos.value = await getTodos()
     loaded.value = true
@@ -63,6 +84,8 @@ async function addTodo() {
   adding.value = true
   confirmingId.value = null
   error.value = ''
+  hasUnreadMutationError = false
+  pendingNotice = ''
   clearNotice()
   try {
     const created = await createTodo(value)
@@ -70,7 +93,7 @@ async function addTodo() {
     title.value = ''
     showNotice('已新增待办。')
   } catch (cause) {
-    error.value = errorMessage(cause)
+    recordMutationError(cause)
   } finally {
     adding.value = false
   }
@@ -82,13 +105,15 @@ async function toggleTodo(item: Todo) {
   togglingId.value = item.id
   confirmingId.value = null
   error.value = ''
+  hasUnreadMutationError = false
+  pendingNotice = ''
   clearNotice()
   try {
     await setTodoCompletion(item.id, isCompleted)
     item.isCompleted = isCompleted
     showNotice(isCompleted ? '已标记为完成。' : '已恢复为未完成。')
   } catch (cause) {
-    error.value = errorMessage(cause)
+    recordMutationError(cause)
   } finally {
     togglingId.value = null
   }
@@ -98,6 +123,8 @@ async function removeTodo(id: number) {
   if (busy.value || confirmingId.value !== id) return
   deleting.value = true
   error.value = ''
+  hasUnreadMutationError = false
+  pendingNotice = ''
   clearNotice()
   try {
     await deleteTodo(id)
@@ -105,16 +132,57 @@ async function removeTodo(id: number) {
     confirmingId.value = null
     showNotice('已删除待办。')
   } catch (cause) {
-    error.value = errorMessage(cause)
+    recordMutationError(cause)
   } finally {
     deleting.value = false
   }
 }
 
-onMounted(loadTodos)
-onActivated(loadTodos)
-onDeactivated(clearNotice)
-onBeforeUnmount(clearNotice)
+function openDeleteConfirm(id: number) {
+  pendingFocus = { id, target: 'cancel' }
+  confirmingId.value = id
+}
+
+function cancelDeleteConfirm(id: number) {
+  pendingFocus = { id, target: 'trigger' }
+  confirmingId.value = null
+}
+
+function handleActionEnter(id: number, el: Element) {
+  if (!pendingFocus || pendingFocus.id !== id) return
+  const target = pendingFocus.target
+  pendingFocus = null
+  if (target === 'cancel') {
+    el.querySelector<HTMLButtonElement>('[data-action="cancel"]')?.focus()
+  } else if (el instanceof HTMLButtonElement) {
+    el.focus()
+  }
+}
+
+function activatePage() {
+  isActive = true
+  const preserveError = hasUnreadMutationError
+  hasUnreadMutationError = false
+  const unreadNotice = pendingNotice
+  pendingNotice = ''
+  if (unreadNotice) {
+    showNotice(unreadNotice)
+  }
+  void loadTodos({ preserveError, preserveNotice: Boolean(unreadNotice) })
+}
+
+onMounted(activatePage)
+onActivated(activatePage)
+
+onDeactivated(() => {
+  isActive = false
+  clearNotice()
+})
+
+onBeforeUnmount(() => {
+  isActive = false
+  clearNotice()
+})
 </script>
 
 <template>
@@ -125,7 +193,7 @@ onBeforeUnmount(clearNotice)
       <p class="intro-copy">记下要做的事。待办会保存到数据库，刷新页面后仍然能看到。</p>
     </section>
 
-    <section class="forecast-panel todo-panel" aria-labelledby="list-title">
+    <section class="panel todo-panel" aria-labelledby="list-title">
       <div class="panel-header">
         <div>
           <h2 id="list-title">我的待办</h2>
@@ -135,7 +203,7 @@ onBeforeUnmount(clearNotice)
             </p>
           </Transition>
         </div>
-        <button class="todo-secondary" type="button" :disabled="busy" @click="loadTodos">刷新列表</button>
+        <button class="todo-secondary" type="button" :disabled="busy" @click="loadTodos()">刷新列表</button>
       </div>
 
       <form class="todo-form" @submit.prevent="addTodo">
@@ -143,15 +211,17 @@ onBeforeUnmount(clearNotice)
         <div class="todo-form-row">
           <input id="todo-title" v-model="title" type="text" :maxlength="maxTitleLength"
                  placeholder="写下一条新待办，例如：复习 EF Core" :disabled="adding" required />
-          <button class="refresh-button" type="submit" :disabled="!loaded || busy || !title.trim()">
+          <button class="primary-button" :class="{ 'is-loading': adding }" type="submit" :disabled="!loaded || busy || !title.trim()">
             {{ adding ? '保存中…' : '新增待办' }}
           </button>
         </div>
       </form>
 
-      <Transition name="notice-slide">
-        <p v-if="error" class="error-notice" role="alert">{{ error }}</p>
-      </Transition>
+      <div aria-live="assertive" aria-atomic="true">
+        <Transition name="notice-slide">
+          <p v-if="error" class="error-notice" role="alert">{{ error }}</p>
+        </Transition>
+      </div>
       <div role="status" aria-atomic="true">
         <Transition name="notice-slide">
           <p v-if="notice" class="todo-notice">{{ notice }}</p>
@@ -159,7 +229,7 @@ onBeforeUnmount(clearNotice)
       </div>
 
       <Transition name="fade-soft" mode="out-in">
-        <p v-if="loading && !loaded" key="loading" class="empty-state" role="status">正在加载待办…</p>
+        <p v-if="loading && !loaded" key="loading" class="empty-state">正在加载待办…</p>
         <p v-else-if="!loaded" key="unloaded" class="empty-state">列表还未加载，可点击刷新列表重试。</p>
         <p v-else-if="!todos.length" key="empty" class="empty-state">还没有待办，在上方添加第一条吧。</p>
         <TransitionGroup v-else key="list" name="todo-item" tag="ul" class="todo-list" :class="{ 'is-refreshing': loading }" aria-label="待办列表" :aria-busy="busy">
@@ -190,16 +260,16 @@ onBeforeUnmount(clearNotice)
                 </div>
               </div>
             </div>
-            <Transition name="action-swap" mode="out-in">
+            <Transition name="action-swap" mode="out-in" @after-enter="(el) => handleActionEnter(item.id, el)">
               <div v-if="confirmingId === item.id" key="confirm" class="todo-actions" role="group" :aria-label="`确认删除：${item.title}`">
                 <span>确定删除？</span>
-                <button class="todo-secondary" type="button" :disabled="busy" @click="confirmingId = null">取消</button>
+                <button class="todo-secondary" data-action="cancel" type="button" :disabled="busy" @click="cancelDeleteConfirm(item.id)">取消</button>
                 <button class="todo-secondary todo-danger" type="button" :disabled="busy" @click="removeTodo(item.id)">
                   {{ deleting ? '删除中…' : '确认删除' }}
                 </button>
               </div>
               <button v-else key="trigger" class="todo-secondary todo-danger todo-delete-trigger" type="button" :aria-label="`删除：${item.title}`"
-                      :disabled="busy" @click="confirmingId = item.id">删除</button>
+                      :disabled="busy" @click="openDeleteConfirm(item.id)">删除</button>
             </Transition>
           </li>
         </TransitionGroup>
@@ -231,6 +301,10 @@ onBeforeUnmount(clearNotice)
   outline: none;
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--focus-ring);
+}
+.todo-form input:disabled {
+  opacity: .65;
+  cursor: not-allowed;
 }
 .todo-secondary {
   color: var(--text);

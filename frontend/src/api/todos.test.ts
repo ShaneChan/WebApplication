@@ -16,31 +16,40 @@ describe('todos api client', () => {
   it('获取待办列表并发送标准请求头', async () => {
     mockResponse(Response.json([todo]))
     expect(await getTodos()).toEqual([todo])
-    expect(fetch).toHaveBeenCalledWith('/api/todos', expect.objectContaining({
-      cache: 'no-store',
-      signal: expect.any(AbortSignal),
-      headers: { Accept: 'application/json' },
-    }))
+    expect(fetch).toHaveBeenCalledWith(
+      '/api/todos',
+      expect.objectContaining({
+        cache: 'no-store',
+        signal: expect.any(AbortSignal),
+        headers: { Accept: 'application/json' },
+      }),
+    )
   })
 
   it('新建待办发送 POST JSON 并校验返回体', async () => {
     mockResponse(Response.json(todo, { status: 201 }))
     expect(await createTodo('复习 EF Core')).toEqual(todo)
-    expect(fetch).toHaveBeenCalledWith('/api/todos', expect.objectContaining({
-      method: 'POST',
-      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-      body: JSON.stringify({ title: '复习 EF Core' }),
-    }))
+    expect(fetch).toHaveBeenCalledWith(
+      '/api/todos',
+      expect.objectContaining({
+        method: 'POST',
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: '复习 EF Core' }),
+      }),
+    )
   })
 
   it('更新完成状态发送 PATCH 并要求 204', async () => {
     mockResponse(new Response(null, { status: 204 }))
     await expect(setTodoCompletion(1, true)).resolves.toBeUndefined()
-    expect(fetch).toHaveBeenCalledWith('/api/todos/1/completion', expect.objectContaining({
-      method: 'PATCH',
-      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-      body: JSON.stringify({ isCompleted: true }),
-    }))
+    expect(fetch).toHaveBeenCalledWith(
+      '/api/todos/1/completion',
+      expect.objectContaining({
+        method: 'PATCH',
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ isCompleted: true }),
+      }),
+    )
 
     mockResponse(new Response(null, { status: 200 }))
     await expect(setTodoCompletion(1, false)).rejects.toThrow('没有收到更新确认')
@@ -67,14 +76,18 @@ describe('todos api client', () => {
   })
 
   it('兼容大小写不同的 Content-Type 并拒绝 HTML 回退页', async () => {
-    mockResponse(new Response(JSON.stringify([todo]), {
-      headers: { 'Content-Type': 'Application/JSON; charset=utf-8' },
-    }))
+    mockResponse(
+      new Response(JSON.stringify([todo]), {
+        headers: { 'Content-Type': 'Application/JSON; charset=utf-8' },
+      }),
+    )
     expect(await getTodos()).toEqual([todo])
 
-    mockResponse(new Response('<html></html>', {
-      headers: { 'Content-Type': 'text/html' },
-    }))
+    mockResponse(
+      new Response('<html></html>', {
+        headers: { 'Content-Type': 'text/html' },
+      }),
+    )
     await expect(getTodos()).rejects.toThrow('待办接口未返回 JSON')
   })
 

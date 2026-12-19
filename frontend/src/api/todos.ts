@@ -34,9 +34,15 @@ async function readJson(response: Response): Promise<unknown> {
 function isTodo(value: unknown): value is Todo {
   if (typeof value !== 'object' || value === null) return false
   const item = value as Record<string, unknown>
-  return typeof item.id === 'number' && Number.isSafeInteger(item.id) && item.id > 0 &&
-    typeof item.title === 'string' && typeof item.isCompleted === 'boolean' &&
-    typeof item.createdAt === 'string' && Number.isFinite(Date.parse(item.createdAt))
+  return (
+    typeof item.id === 'number' &&
+    Number.isSafeInteger(item.id) &&
+    item.id > 0 &&
+    typeof item.title === 'string' &&
+    typeof item.isCompleted === 'boolean' &&
+    typeof item.createdAt === 'string' &&
+    Number.isFinite(Date.parse(item.createdAt))
+  )
 }
 
 export async function getTodos(): Promise<Todo[]> {
@@ -46,11 +52,13 @@ export async function getTodos(): Promise<Todo[]> {
 }
 
 export async function createTodo(title: string): Promise<Todo> {
-  const data = await readJson(await request(basePath, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ title }),
-  }))
+  const data = await readJson(
+    await request(basePath, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title }),
+    }),
+  )
   if (!isTodo(data)) throw new Error('新建待办的响应格式不正确，请先刷新列表。')
   return data
 }

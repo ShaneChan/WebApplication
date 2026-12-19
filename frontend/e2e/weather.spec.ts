@@ -7,7 +7,7 @@ test('通过 Vite 代理加载真实后端天气，并支持刷新', async ({ pa
   await page.goto('/')
   const response = await responsePromise
   expect(response.ok()).toBe(true)
-  const forecasts = await response.json() as Array<{ temperatureC: number; summary: string }>
+  const forecasts = (await response.json()) as Array<{ temperatureC: number; summary: string }>
   expect(forecasts).toHaveLength(5)
   await expect(page.locator('tbody tr')).toHaveCount(5)
   await expect(page.locator('tbody tr').first()).toContainText(`${forecasts[0]?.temperatureC}`)
@@ -25,7 +25,9 @@ test('通过 Vite 代理加载真实后端天气，并支持刷新', async ({ pa
 })
 
 test('首次请求失败时显示错误，重试后恢复真实数据', async ({ page }) => {
-  await page.route('**/api/weatherforecast', (route) => route.fulfill({ status: 503, body: 'Unavailable' }), { times: 1 })
+  await page.route('**/api/weatherforecast', (route) => route.fulfill({ status: 503, body: 'Unavailable' }), {
+    times: 1,
+  })
   await page.goto('/')
   await expect(page.getByRole('alert')).toContainText('HTTP 503')
   await expect(page.locator('tbody tr')).toHaveCount(0)

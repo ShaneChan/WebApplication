@@ -6,13 +6,20 @@ export interface WeatherForecast {
   summary: string | null
 }
 
+function isForecastDate(value: unknown): value is string {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith('0000')) return false
+
+  // Date 会把 2 月 30 日顺延到 3 月，按 UTC 回写后必须仍是原日期。
+  const date = new Date(value)
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value
+}
+
 function isWeatherForecast(value: unknown): value is WeatherForecast {
   if (typeof value !== 'object' || value === null) return false
 
   const item = value as Record<string, unknown>
   return (
-    typeof item.date === 'string' &&
-    /^\d{4}-\d{2}-\d{2}$/.test(item.date) &&
+    isForecastDate(item.date) &&
     typeof item.temperatureC === 'number' &&
     Number.isFinite(item.temperatureC) &&
     typeof item.temperatureF === 'number' &&

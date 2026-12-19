@@ -5,7 +5,7 @@ Vue 3 + TypeScript + Vite，调用现有 ASP.NET Core .NET 11 天气和待办接
 ## 环境要求
 
 - .NET 11 SDK。
-- Node.js 22.12+（22.x），或 Node.js 24+。
+- Node.js 22.18+（22.x），或 Node.js 24+。最低版本由 ESLint 的开发依赖决定。
 - npm。
 - 浏览器端到端测试使用本机已安装的 Microsoft Edge，无需下载 Playwright Chromium。
 
@@ -42,9 +42,9 @@ dotnet run --project WebApplication/WebApplication.csproj --launch-profile http
 npm --prefix frontend run dev
 ```
 
-访问 http://localhost:5173 可查看五天天气；点击顶部「待办事项」，或直接访问 http://localhost:5173/todos，可查看、新增和删除待办。删除会先要求确认。待办使用现有 PostgreSQL 数据库，需要先完成后端的连接配置和迁移，见 `../WebApplication/TODOS.md`。
+访问 http://localhost:5173 可查看五天天气。点击顶部「待办事项」或直接访问 http://localhost:5173/todos，可查看、新增、勾选和删除待办。删除会先要求确认。待办使用现有 PostgreSQL 数据库，需要先完成后端的连接配置和迁移，见 `../WebApplication/TODOS.md`。
 
-浏览器请求 `/api/todos`，由同一套 Vite 代理转发到后端 `/todos`。新增和删除成功后更新当前列表，刷新页面会从服务器重新读取。
+浏览器请求 `/api/todos`，由同一套 Vite 代理转发到后端 `/todos`。新增、勾选和删除在服务器确认成功后更新列表。切回待办页时会重新读取列表，若操作仍在进行则等待该操作完成。列表加载与保存的错误分别显示，刷新列表不会清除保存失败的提示或未提交的输入。
 
 ## 请求是怎样到达后端的？
 
@@ -73,6 +73,13 @@ interface WeatherForecast {
 ## 构建与测试
 
 ```bash
+# ESLint 静态检查和 Prettier 格式检查
+npm --prefix frontend run lint
+npm --prefix frontend run format:check
+
+# 需要自动格式化源码、测试和配置文件时运行
+npm --prefix frontend run format
+
 # TypeScript / Vue 类型检查，并生成 frontend/dist
 npm --prefix frontend run build
 
@@ -91,12 +98,15 @@ npm --prefix frontend run test:e2e
 
 - `src/App.vue`：导航和页面入口。
 - `src/pages/WeatherPage.vue`：天气页面、加载和刷新逻辑。
-- `src/pages/TodoPage.vue`：待办列表、新增和删除确认。
+- `src/pages/TodoPage.vue` 组合待办页面，负责激活时刷新和展示反馈。
+- `src/components/todo/` 下的 `TodoForm.vue` 管理输入草稿，`TodoList.vue` 管理列表和删除后的焦点，`TodoItem.vue` 展示单条待办及其操作。
+- `src/composables/useTodos.ts` 管理待办数据、请求状态、完成数量和错误。
+- `src/composables/useNotice.ts` 管理成功提示的计时和切页后的补播。
 - `src/api/todos.ts`：待办接口调用。
 - `src/api/weather.ts`：天气接口类型、请求、超时与响应结构检查。
 - `src/style.css`：响应式样式及深色模式。
 - `vite.config.ts`：开发端口与 API 代理。
-- `src/api/weather.test.ts`：天气接口客户端测试。
+- `src/api/*.test.ts` 覆盖天气和待办接口客户端。
 - `e2e/`：天气和待办浏览器测试。
 
 ## 部署注意

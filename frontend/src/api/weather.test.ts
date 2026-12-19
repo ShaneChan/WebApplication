@@ -11,11 +11,14 @@ describe('getWeatherForecast', () => {
   it('通过相对 API 路径获取天气，保留后端的两个温度值', async () => {
     mockResponse(Response.json([forecast]))
     expect(await getWeatherForecast()).toEqual([forecast])
-    expect(fetch).toHaveBeenCalledWith('/api/weatherforecast', expect.objectContaining({
-      headers: { Accept: 'application/json' },
-      cache: 'no-store',
-      signal: expect.any(AbortSignal),
-    }))
+    expect(fetch).toHaveBeenCalledWith(
+      '/api/weatherforecast',
+      expect.objectContaining({
+        headers: { Accept: 'application/json' },
+        cache: 'no-store',
+        signal: expect.any(AbortSignal),
+      }),
+    )
   })
 
   it('允许空数组和可空天气描述', async () => {
@@ -24,6 +27,20 @@ describe('getWeatherForecast', () => {
     mockResponse(Response.json([{ ...forecast, summary: null }]))
     expect((await getWeatherForecast())[0]?.summary).toBeNull()
   })
+
+  it('接受闰年的 2 月 29 日', async () => {
+    const leapDay = { ...forecast, date: '2024-02-29' }
+    mockResponse(Response.json([leapDay]))
+    expect(await getWeatherForecast()).toEqual([leapDay])
+  })
+
+  it.each(['2026-02-30', '2025-02-29', '2026-04-31', '2026-13-01', '0000-01-01'])(
+    '拒绝不存在的日历日期 %s',
+    async (date) => {
+      mockResponse(Response.json([{ ...forecast, date }]))
+      await expect(getWeatherForecast()).rejects.toThrow('天气数据格式与预期不一致')
+    },
+  )
 
   it('对非成功状态返回可读错误，而不是把错误页当成天气', async () => {
     mockResponse(new Response('Service unavailable', { status: 503 }))

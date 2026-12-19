@@ -9,8 +9,9 @@ const updatedAt = ref('')
 const renderBatch = ref(0)
 let controller: AbortController | undefined
 
-const dateFormatter = new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric' })
-const weekdayFormatter = new Intl.DateTimeFormat('zh-CN', { weekday: 'long' })
+// DateOnly 只表示日历日期，解析和显示都采用 UTC，避免因时区产生日期偏移。
+const dateFormatter = new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric', timeZone: 'UTC' })
+const weekdayFormatter = new Intl.DateTimeFormat('zh-CN', { weekday: 'long', timeZone: 'UTC' })
 const timeFormatter = new Intl.DateTimeFormat('zh-CN', { timeStyle: 'medium', hour12: false })
 
 const summaryLabels: Record<string, { zh: string; tone: 'tone-cold' | 'tone-mild' | 'tone-warm' }> = {
@@ -29,24 +30,16 @@ const summaryLabels: Record<string, { zh: string; tone: 'tone-cold' | 'tone-mild
 function summaryMeta(summary: string | null) {
   if (!summary) return { zh: '暂无描述', en: '', tone: '' }
   const matched = summaryLabels[summary]
-  return matched
-    ? { zh: matched.zh, en: summary, tone: matched.tone }
-    : { zh: summary, en: '', tone: '' }
-}
-
-// DateOnly 没有时区，按本地日期构造，避免解析成 UTC 后产生日期偏移。
-function toLocalDate(value: string) {
-  const [year = 0, month = 1, day = 1] = value.split('-').map(Number)
-  return new Date(year, month - 1, day)
+  return matched ? { zh: matched.zh, en: summary, tone: matched.tone } : { zh: summary, en: '', tone: '' }
 }
 
 const weatherRows = computed(() =>
   forecasts.value.map((forecast) => {
-    const localDate = toLocalDate(forecast.date)
+    const date = new Date(forecast.date)
     return {
       ...forecast,
-      formattedDate: dateFormatter.format(localDate),
-      weekday: weekdayFormatter.format(localDate),
+      formattedDate: dateFormatter.format(date),
+      weekday: weekdayFormatter.format(date),
       summaryInfo: summaryMeta(forecast.summary),
     }
   }),
@@ -101,8 +94,23 @@ onBeforeUnmount(() => controller?.abort())
             <template v-else>等待获取数据</template>
           </p>
         </div>
-        <button class="primary-button" :class="{ 'is-loading': loading }" type="button" :disabled="loading" @click="loadWeather">
-          <svg :class="{ spinning: loading }" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+        <button
+          class="primary-button"
+          :class="{ 'is-loading': loading }"
+          type="button"
+          :disabled="loading"
+          @click="loadWeather"
+        >
+          <svg
+            :class="{ spinning: loading }"
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            aria-hidden="true"
+          >
             <path d="M20 7v5h-5M4 17v-5h5" />
             <path d="M6.1 7a7 7 0 0 1 11.6-1L20 9M4 15l2.3 3A7 7 0 0 0 17.9 17" />
           </svg>
@@ -123,9 +131,16 @@ onBeforeUnmount(() => controller?.abort())
       <Transition name="fade-soft" mode="out-in">
         <div v-if="weatherRows.length" key="table" class="table-wrapper">
           <table>
-            <caption class="sr-only">未来五天的日期、天气描述、摄氏温度与华氏温度</caption>
+            <caption class="sr-only">
+              未来五天的日期、天气描述、摄氏温度与华氏温度
+            </caption>
             <thead>
-              <tr><th scope="col">日期</th><th scope="col">天气描述</th><th scope="col">摄氏</th><th scope="col">华氏</th></tr>
+              <tr>
+                <th scope="col">日期</th>
+                <th scope="col">天气描述</th>
+                <th scope="col">摄氏</th>
+                <th scope="col">华氏</th>
+              </tr>
             </thead>
             <tbody class="weather-tbody" :class="{ 'is-refreshing': loading }">
               <tr

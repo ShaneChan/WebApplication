@@ -57,7 +57,9 @@ onBeforeUnmount(() => window.removeEventListener('popstate', syncPath))
       </a>
       <nav class="site-nav" aria-label="主导航">
         <a href="/" :aria-current="page === 'weather' ? 'page' : undefined" @click="navigate('/', $event)">天气</a>
-        <a href="/todos" :aria-current="page === 'todos' ? 'page' : undefined" @click="navigate('/todos', $event)">待办事项</a>
+        <a href="/todos" :aria-current="page === 'todos' ? 'page' : undefined" @click="navigate('/todos', $event)"
+          >待办事项</a
+        >
       </nav>
     </header>
 
@@ -77,7 +79,9 @@ onBeforeUnmount(() => window.removeEventListener('popstate', syncPath))
                 <h2>返回可用页面</h2>
                 <p class="update-status">可用路径：<code>/</code> 或 <code>/todos</code></p>
               </div>
-              <a class="primary-button" href="/" style="text-decoration: none;" @click="navigate('/', $event)">返回天气首页</a>
+              <a class="primary-button" href="/" style="text-decoration: none" @click="navigate('/', $event)"
+                >返回天气首页</a
+              >
             </div>
           </section>
         </main>

@@ -81,6 +81,22 @@ h2 { font-family: var(--font-serif); font-size: 19px; font-weight: 600; margin: 
 .primary-button:disabled { cursor: not-allowed; opacity: .6; }
 .primary-button.is-loading:disabled { cursor: wait; }
 
+.todo-secondary {
+  color: var(--text);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 7px 12px;
+  min-height: 36px;
+  font-size: 13px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background .18s ease, border-color .18s ease, color .18s ease, transform .12s ease;
+}
+.todo-secondary:hover:not(:disabled) { background: var(--soft); border-color: var(--line-strong); }
+.todo-secondary:active:not(:disabled) { transform: scale(0.97); }
+.todo-secondary:disabled { opacity: .55; cursor: not-allowed; }
+
 .table-wrapper { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; text-align: left; white-space: nowrap; }
 thead { background: var(--soft); }
@@ -218,11 +234,11 @@ code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size
 
 @media (prefers-reduced-motion: reduce) {
   .spinning, .weather-row { animation: none; }
-  .primary-button, .site-nav a, tbody tr, .weather-tbody,
+  .primary-button, .todo-secondary, .site-nav a, tbody tr, .weather-tbody,
   .page-fade-enter-active, .page-fade-leave-active,
   .fade-soft-enter-active, .fade-soft-leave-active,
   .notice-slide-enter-active, .notice-slide-leave-active { transition: none; }
-  .primary-button:active:not(:disabled), .site-nav a:active { transform: none; }
+  .primary-button:active:not(:disabled), .todo-secondary:active:not(:disabled), .site-nav a:active { transform: none; }
 }
 
 @media (max-width: 600px) {
